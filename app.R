@@ -23,7 +23,7 @@ draw_clock <- function(hours12, minutes) {
        xaxt = "n", yaxt = "n", xlab = "", ylab = "", asp = 1, bty = "n")
   
   # Clock circle
-  symbols(0, 0, circles = 1, inches = FALSE, add = TRUE)
+  symbols(0, 0, circles = 1, inches = FALSE, add = TRUE, lwd = 4)
   
   # Numbers only (1–12), moved further out (radius 0.85), no tick marks
   for (k in 0:11) {
@@ -159,6 +159,23 @@ german_time_options_display <- function(hours12, minutes, is_pm) {
 
 ui <- fluidPage(
   tags$head(
+    tags$style(HTML("
+      .umlaut-buttons {
+        text-align: center;
+      }
+      .umlaut-buttons .btn {
+        display: inline-block;
+        margin-right: 4px;
+        margin-bottom: 4px;
+      }
+      .center-buttons {
+        text-align: center;
+      }
+      .center-buttons .btn {
+        display: inline-block;
+        margin: 4px;
+      }
+    ")),
     tags$script(HTML("
       $(document).on('keydown', function(e) {
         if (e.key === 'Enter') {
@@ -190,14 +207,18 @@ ui <- fluidPage(
   sidebarLayout(
     sidebarPanel(
       textInput("answer", label = "Wie spät ist es?", value = ""),
-      fluidRow(
-        column(3, actionButton("btn_ae", "ä")),
-        column(3, actionButton("btn_oe", "ö")),
-        column(3, actionButton("btn_ue", "ü")),
-        column(3, actionButton("btn_sz", "ß"))
+      div(
+        class = "umlaut-buttons text-center",
+        actionButton("btn_ae", "ä"),
+        actionButton("btn_oe", "ö"),
+        actionButton("btn_ue", "ü"),
+        actionButton("btn_sz", "ß")
       ),
       br(),
-      uiOutput("buttonsUI"),
+      div(
+        class = "center-buttons",
+        uiOutput("buttonsUI")
+      ),
       br(), br(),
       htmlOutput("feedback")
     ),
