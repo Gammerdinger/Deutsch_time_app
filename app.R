@@ -34,12 +34,10 @@ draw_clock <- function(hours12, minutes) {
     text(xn, yn, labels = num, cex = 1.2)
   }
   
-  # Minute hand (2/3 of original length)
   mx <- 0.6 * sin(minute_angle)
   my <- 0.6 * cos(minute_angle)
   segments(0, 0, mx, my, lwd = 2, col = "blue")
   
-  # Hour hand: base 0.3, 25% longer -> 0.375
   hx <- 0.375 * sin(hour_angle)
   hy <- 0.375 * cos(hour_angle)
   segments(0, 0, hx, hy, lwd = 4, col = "black")
@@ -49,13 +47,17 @@ draw_clock <- function(hours12, minutes) {
 }
 
 # ---------- German time phrases: returns *display* vector ----------
+# Uses "ein Uhr" / "ein Uhr fünf" etc. but keeps "eins" in relative forms.
 
 german_time_options_display <- function(hours12, minutes, is_pm) {
   h12 <- ((hours12 - 1) %% 12) + 1
   numwords_1_12 <- c("eins","zwei","drei","vier","fünf","sechs",
                      "sieben","acht","neun","zehn","elf","zwölf")
-  hw_12h  <- numwords_1_12[h12]
-  next_hw <- numwords_1_12[((h12) %% 12) + 1]
+  hw_12h_rel <- numwords_1_12[h12]           # for relative forms (eins)
+  next_hw    <- numwords_1_12[((h12) %% 12) + 1]
+  
+  # For absolute 'Uhr' forms, use 'ein' instead of 'eins' when it's 1 o'clock
+  hw_12h_abs <- if (hw_12h_rel == "eins") "ein" else hw_12h_rel
   
   # 24h hour number (0–23)
   h24_num <- if (!is_pm) {
@@ -91,15 +93,15 @@ german_time_options_display <- function(hours12, minutes, is_pm) {
   
   out <- character(0)
   
-  # helper to add absolute "X Uhr Y" variants (12h + optional 24h if defined)
+  # Helper to add absolute "X Uhr Y" variants (12h + optional 24h if defined)
   add_absolute <- function(vec) {
     if (minute_word != "") {
-      vec <- c(vec, paste(hw_12h, "Uhr", minute_word))
+      vec <- c(vec, paste(hw_12h_abs, "Uhr", minute_word))
       if (!is.na(hw_24h)) {
         vec <- c(vec, paste(hw_24h, "Uhr", minute_word))
       }
     } else {
-      vec <- c(vec, paste(hw_12h, "Uhr"))
+      vec <- c(vec, paste(hw_12h_abs, "Uhr"))
       if (!is.na(hw_24h)) {
         vec <- c(vec, paste(hw_24h, "Uhr"))
       }
@@ -107,27 +109,26 @@ german_time_options_display <- function(hours12, minutes, is_pm) {
     vec
   }
   
-  # Relative / colloquial 12h forms
   if (minutes == 0) {
-    out <- c(out, paste(hw_12h, "Uhr"))
+    # No relative "eins Uhr" here; only absolute "ein Uhr" via add_absolute()
     
   } else if (minutes == 5) {
-    out <- c(out, paste("fünf nach", hw_12h))
+    out <- c(out, paste("fünf nach", hw_12h_rel))
     
   } else if (minutes == 10) {
-    out <- c(out, paste("zehn nach", hw_12h))
+    out <- c(out, paste("zehn nach", hw_12h_rel))
     
   } else if (minutes == 15) {
-    out <- c(out, paste("Viertel nach", hw_12h))
+    out <- c(out, paste("Viertel nach", hw_12h_rel))
     
   } else if (minutes == 20) {
     out <- c(out,
-             paste("zwanzig nach", hw_12h),
+             paste("zwanzig nach", hw_12h_rel),
              paste("zehn vor halb", next_hw))
     
   } else if (minutes == 25) {
     out <- c(out,
-             paste("fünfundzwanzig nach", hw_12h),
+             paste("fünfundzwanzig nach", hw_12h_rel),
              paste("fünf vor halb", next_hw))
     
   } else if (minutes == 30) {
@@ -239,7 +240,7 @@ server <- function(input, output, session) {
   current <- reactiveValues(hours12 = 2, minutes = 0, is_pm = FALSE)
   state   <- reactiveValues(mode    = "check")  # "check" or "next"
   
-  # time generator: 75% quarter-hours, 25% other multiples of 5
+  # Time generator: 75% quarter-hours, 25% other multiples of 5
   new_random_time <- function() {
     quarter_minutes <- c(0, 15, 30, 45)
     all5 <- seq(0, 55, by = 5)
@@ -255,7 +256,7 @@ server <- function(input, output, session) {
     list(h = h, m = m, pm = is_pm)
   }
   
-  # initialize
+  # Initialize
   observe({
     nt <- new_random_time()
     current$hours12 <- nt$h
@@ -263,7 +264,7 @@ server <- function(input, output, session) {
     current$is_pm   <- nt$pm
   })
   
-  # append ä/ö/ü/ß and refocus
+  # Append ä/ö/ü/ß and refocus
   append_char <- function(char) {
     cur <- input$answer
     if (is.null(cur)) cur <- ""
@@ -275,7 +276,7 @@ server <- function(input, output, session) {
   observeEvent(input$btn_ue, { append_char("ü") })
   observeEvent(input$btn_sz, { append_char("ß") })
   
-  # dynamic buttons
+  # Dynamic action buttons
   output$buttonsUI <- renderUI({
     if (state$mode == "check") {
       actionButton("check", "Check my answer")
@@ -284,7 +285,7 @@ server <- function(input, output, session) {
     }
   })
   
-  # clock + AM/PM
+  # Clock + AM/PM
   output$clockPlot <- renderPlot({
     draw_clock(current$hours12, current$minutes)
   })
@@ -292,10 +293,10 @@ server <- function(input, output, session) {
     if (current$is_pm) "PM" else "AM"
   })
   
-  # valid answers (display only)
+  # Valid answers
   valid_answers_display <- reactive({
     ans <- german_time_options_display(current$hours12, current$minutes, current$is_pm)
-    if (length(ans) == 0) ans <- "keine Textlösung definiert"
+    if (length(ans) == 0) ans <- "No text solution defined."
     ans
   })
   
@@ -304,14 +305,14 @@ server <- function(input, output, session) {
     paste0("<ul>", items, "</ul>")
   }
   
-  # Check my answer (blank is also incorrect)
+  # Check my answer
   observeEvent(input$check, {
     req(state$mode == "check")
     
-    # normalize user input
+    # Normalize user input
     user_norm <- normalize_simple(input$answer)
     
-    # valid answers (display) and their normalized forms
+    # Display valid answers and their normalized forms
     va_disp <- valid_answers_display()
     va_norm <- normalize_simple(va_disp)
     
